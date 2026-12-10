@@ -1,0 +1,10 @@
+# Configuración de Argo CD, común a todos los clústeres donde lo instalamos (local, GCP).
+# Solo se declara lo que cambia frente a los valores por defecto del chart oficial argo/argo-cd.
+
+# Dex permite iniciar sesión con proveedores externos (GitHub, Google). No se usa: se entra con el usuario admin.
+dex:
+  enabled: false
+
+# Notificaciones de Argo CD (correo, Slack). No se usan: las alertas salen de Prometheus/Alertmanager.
+notifications:
+  enabled: false

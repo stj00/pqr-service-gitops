@@ -1,0 +1,36 @@
+# Capa OPCIONAL: envío de alertas de pqr-service por correo (Gmail).
+# Se aplica ENCIMA de values.yaml solo cuando el clúster usa plataforma/monitoring-con-correo.yaml.
+# Requiere el Secret alertmanager-smtp (contraseña de aplicación de Gmail), creado a mano en el namespace monitoring.
+# La contraseña NO está aquí: Alertmanager la lee de un archivo montado desde ese Secret.
+# Reemplazar TU_CORREO@gmail.com (3 veces). El repositorio es público: la dirección queda visible.
+
+alertmanager:
+  config:
+    global:
+      smtp_smarthost: smtp.gmail.com:587
+      smtp_from: TU_CORREO@gmail.com
+      smtp_auth_username: TU_CORREO@gmail.com
+      smtp_auth_password_file: /etc/alertmanager/secrets/alertmanager-smtp/password
+      smtp_require_tls: true
+    route:
+      receiver: "null"                     # por defecto, las alertas no se envían a ningún lado
+      group_by: [alertname, namespace]     # agrupa en un solo correo las alertas iguales del mismo ambiente
+      group_wait: 30s                      # espera 30 s para juntar alertas relacionadas antes del primer correo
+      group_interval: 5m                   # cambios en un grupo ya notificado: como máximo un correo cada 5 min
+      repeat_interval: 4h                  # si la alerta sigue activa, la recuerda cada 4 horas
+      routes:
+        # Solo las alertas de pqr-service (etiqueta servicio de las reglas de SLO) van al correo.
+        - receiver: correo-pqr
+          matchers:
+            - servicio = "pqr-service"
+    receivers:
+      - name: "null"
+      - name: correo-pqr
+        email_configs:
+          - to: juanrofe@unisabana.edu.co
+            send_resolved: true            # avisa también cuando el problema se resuelve
+  alertmanagerSpec:
+    # Monta el Secret alertmanager-smtp en /etc/alertmanager/secrets/alertmanager-smtp/.
+    # Se combina con los resources de values.yaml (Helm une los mapas).
+    secrets:
+      - alertmanager-smtp

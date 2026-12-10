@@ -1,0 +1,70 @@
+# Alertas de SLO de pqr-service. Prometheus las evalúa por namespace (pqr-dev, pqr-prod).
+# SLO: disponibilidad >= 99 % (respuestas sin 5xx) y latencia p95 < 500 ms (mismos umbrales que k6 en el CI).
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: pqr-service-slo
+spec:
+  groups:
+    - name: pqr-service-slo
+      interval: 30s   # cada cuánto se evalúan las reglas
+      rules:
+
+        # Disponibilidad: el Deployment no tiene ningún pod listo (dato de kube-state-metrics,
+        # existe aunque los pods estén caídos, a diferencia de las métricas de la aplicación).
+        - alert: PqrSinPodsDisponibles
+          expr: kube_deployment_status_replicas_available{deployment="pqr-service"} == 0
+          for: 2m
+          labels:
+            severity: critical
+            servicio: pqr-service
+          annotations:
+            summary: "pqr-service sin pods disponibles en {{ $labels.namespace }}"
+            description: "El Deployment pqr-service de {{ $labels.namespace }} lleva 2 minutos sin pods listos: el servicio no responde."
+
+        # SLO de disponibilidad: más del 1 % de las respuestas son errores 5xx.
+        - alert: PqrTasaErroresAlta
+          expr: |
+            (
+              sum by (namespace) (rate(http_server_requests_seconds_count{service="pqr-service", uri="/pqr/{id}", status=~"5.."}[5m]))
+              /
+              sum by (namespace) (rate(http_server_requests_seconds_count{service="pqr-service", uri="/pqr/{id}"}[5m]))
+            ) > 0.01
+          for: 5m
+          labels:
+            severity: critical
+            servicio: pqr-service
+          annotations:
+            summary: "Tasa de errores 5xx alta en pqr-service ({{ $labels.namespace }})"
+            description: "{{ $value | humanizePercentage }} de las respuestas son 5xx (SLO: menos de 1 %)."
+
+        # SLO de latencia: el percentil 95 supera 500 ms.
+        - alert: PqrLatenciaP95Alta
+          expr: |
+            histogram_quantile(0.95,
+              sum by (namespace, le) (rate(http_server_requests_seconds_bucket{service="pqr-service", uri="/pqr/{id}"}[5m]))
+            ) > 0.5
+          for: 5m
+          labels:
+            severity: warning
+            servicio: pqr-service
+          annotations:
+            summary: "Latencia p95 alta en pqr-service ({{ $labels.namespace }})"
+            description: "El p95 es {{ $value | humanizeDuration }} (SLO: menos de 500 ms)."
+
+        # Error budget agotado: en 7 días, los errores 5xx superan el 1 % de las peticiones.
+        # Política: con el budget agotado se rechazan las promociones a prod que no sean correcciones.
+        - alert: PqrErrorBudgetAgotado
+          expr: |
+            (
+              sum by (namespace) (increase(http_server_requests_seconds_count{service="pqr-service", uri="/pqr/{id}", status=~"5.."}[7d]))
+              /
+              sum by (namespace) (increase(http_server_requests_seconds_count{service="pqr-service", uri="/pqr/{id}"}[7d]))
+            ) > 0.01
+          for: 15m
+          labels:
+            severity: warning
+            servicio: pqr-service
+          annotations:
+            summary: "Error budget agotado en pqr-service ({{ $labels.namespace }})"
+            description: "Los errores de los últimos 7 días superan el 1 %: congelar promociones a prod salvo correcciones."

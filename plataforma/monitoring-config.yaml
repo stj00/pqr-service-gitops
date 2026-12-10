@@ -1,0 +1,22 @@
+# Application de Argo CD: configuración del monitoreo de pqr-service (dashboards y, más adelante, alertas de SLO).
+# Requiere la Application "monitoring" (kube-prometheus-stack) instalada en el clúster.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring-config
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/inggabrielr/pqr-service-gitops.git
+    targetRevision: main
+    path: monitoring/config          # Argo CD detecta kustomization.yaml y usa Kustomize
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

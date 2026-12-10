@@ -1,0 +1,24 @@
+{{- /*
+ServiceMonitor: le indica a Prometheus que lea las métricas de este servicio.
+Solo se crea si:
+  1. metrics.serviceMonitor.enabled es true, y
+  2. el clúster tiene Prometheus Operator (existe el tipo monitoring.coreos.com/v1 ServiceMonitor).
+Así el chart se despliega igual en clústeres sin monitoreo.
+*/}}
+{{- if and .Values.metrics.serviceMonitor.enabled (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/ServiceMonitor") }}
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: {{ include "pqr-service.fullname" . }}
+  labels:
+    {{- include "pqr-service.labels" . | nindent 4 }}
+spec:
+  # Selecciona el Service de este chart por sus etiquetas de selección.
+  selector:
+    matchLabels:
+      {{- include "pqr-service.selectorLabels" . | nindent 6 }}
+  endpoints:
+    - port: http                                        # nombre del puerto del Service
+      path: {{ .Values.metrics.path }}                  # endpoint de Micrometer en Quarkus
+      interval: {{ .Values.metrics.serviceMonitor.interval }}
+{{- end }}

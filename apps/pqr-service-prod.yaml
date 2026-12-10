@@ -1,0 +1,39 @@
+# Application de Argo CD: despliega pqr-service en el ambiente prod.
+# Misma estructura que dev; cambian el override de valores y el namespace.
+#
+# La sincronización es automática también en prod: el control humano ocurre ANTES, cuando una persona
+# aprueba el cambio de image.tag en environments/prod/values.yaml (workflow de promoción con aprobación).
+# Así Git y el clúster nunca quedan distintos: lo aprobado en Git es lo que corre.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: pqr-service-prod
+  namespace: argocd            # las Applications se crean donde vive Argo CD
+  finalizers:
+    # Al borrar esta Application, Argo CD borra también lo que desplegó (no deja recursos huérfanos).
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+
+  # ORIGEN: qué desplegar
+  source:
+    repoURL: https://github.com/inggabrielr/pqr-service-gitops.git
+    targetRevision: main                      # rama que vigila
+    path: charts/pqr-service                  # dónde está el chart dentro del repo
+    helm:
+      releaseName: pqr-service                # llena .Release.Name en las plantillas
+      valueFiles:
+        - ../../environments/prod/values.yaml # override de prod (ruta relativa al chart)
+
+  # DESTINO: dónde desplegar
+  destination:
+    server: https://kubernetes.default.svc    # el mismo clúster donde corre Argo CD
+    namespace: pqr-prod                        # llena .Release.Namespace
+
+  # CÓMO sincronizar
+  syncPolicy:
+    automated:
+      prune: true      # si algo se quita de Git, se borra del clúster
+      selfHeal: true   # si alguien cambia el clúster a mano, se revierte a lo que dice Git
+    syncOptions:
+      - CreateNamespace=true   # crea el namespace pqr-prod si no existe

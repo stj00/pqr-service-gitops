@@ -1,0 +1,56 @@
+# Configuración BASE de kube-prometheus-stack (Prometheus, Alertmanager, Grafana), común a todos los clústeres.
+# Solo se declara lo que cambia frente a los valores por defecto del chart oficial.
+# No incluye envío de correo: eso está en values-correo.yaml y solo se usa con plataforma/monitoring-con-correo.yaml.
+
+prometheus:
+  prometheusSpec:
+    # Por defecto, Prometheus solo lee los ServiceMonitor/PodMonitor/reglas que tengan la etiqueta de esta release.
+    # En false, lee los de cualquier namespace: así pqr-service declara su ServiceMonitor en su propio chart.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    # Datos de los últimos 7 días: suficiente para el laboratorio y limita el disco.
+    retention: 7d
+    resources:
+      requests:
+        cpu: 100m
+        memory: 400Mi
+      limits:
+        memory: 1Gi
+
+alertmanager:
+  # Sin config propia: se usa la del chart, que recibe las alertas y las muestra en la interfaz de
+  # Alertmanager, pero no las envía a ningún destino. El envío por correo se agrega con values-correo.yaml.
+  alertmanagerSpec:
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
+
+grafana:
+  # Credenciales del usuario admin desde un Secret propio (grafana-admin), creado una vez por clúster fuera de Git.
+  # Sin esto, el chart genera una contraseña aleatoria en cada sincronización de Argo CD y Grafana se reinicia.
+  admin:
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+  # Grafana carga muchos módulos al arrancar: con 256Mi terminaba en OOMKilled.
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+
+# Componentes del plano de control que no se pueden leer en k3s (local) ni en clústeres administrados
+# (DigitalOcean, GKE): el proveedor los oculta. Desactivarlos evita objetivos caídos y alertas falsas.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false

@@ -1,0 +1,9 @@
+# Chart de Helm del microservicio pqr-service.
+apiVersion: v2
+name: pqr-service
+description: Servicio REST en Quarkus que responde el estado de una PQR
+type: application
+# Versión del chart (empaquetado). Cambia cuando cambian las plantillas, no con cada imagen.
+version: 0.2.0
+# Versión de la aplicación por defecto; la versión real desplegada es image.tag de cada ambiente.
+appVersion: "1.0.0"

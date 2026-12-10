@@ -1,0 +1,87 @@
+# Promoción de pqr-service de dev a prod con aprobación manual.
+# Se dispara cuando el CI de pqr-service publica una versión nueva en dev (commit en environments/dev/values.yaml),
+# o a mano desde la pestaña Actions. El job "promover" espera la aprobación del environment "production".
+name: Promover a producción
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - environments/dev/values.yaml   # solo cuando cambia la versión de dev
+  workflow_dispatch:                    # ejecución manual (re-promover o promover la versión actual de dev)
+
+# Si llega una versión nueva mientras otra espera aprobación, la nueva reemplaza a la anterior:
+# no tiene sentido aprobar una candidata que ya quedó vieja.
+concurrency:
+  group: promocion-prod
+  cancel-in-progress: true
+
+permissions:
+  contents: read   # por defecto solo lectura; el job que escribe pide más permiso
+
+jobs:
+  preparar:
+    name: Preparar la promoción
+    runs-on: ubuntu-latest
+    outputs:
+      candidata: ${{ steps.versiones.outputs.candidata }}
+      actual: ${{ steps.versiones.outputs.actual }}
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v6
+
+      # Lee la versión de dev (candidata) y la de prod (actual).
+      - name: Comparar versiones de dev y prod
+        id: versiones
+        run: |
+          CANDIDATA=$(yq '.image.tag' environments/dev/values.yaml)
+          ACTUAL=$(yq '.image.tag' environments/prod/values.yaml)
+          echo "candidata=$CANDIDATA" >> "$GITHUB_OUTPUT"
+          echo "actual=$ACTUAL" >> "$GITHUB_OUTPUT"
+
+          # Resumen que verá la persona que aprueba.
+          {
+            echo "## Promoción a producción"
+            echo "| | Versión | Código |"
+            echo "|---|---|---|"
+            echo "| Prod actual | \`${ACTUAL:0:12}\` | [ver commit](https://github.com/inggabrielr/pqr-service/commit/$ACTUAL) |"
+            echo "| Candidata (dev) | \`${CANDIDATA:0:12}\` | [ver commit](https://github.com/inggabrielr/pqr-service/commit/$CANDIDATA) |"
+            echo ""
+            echo "[Cambios entre versiones](https://github.com/inggabrielr/pqr-service/compare/$ACTUAL...$CANDIDATA)"
+            echo ""
+            echo "### Antes de aprobar"
+            echo "- [ ] dev desplegado y sano en Argo CD (\`Synced\` / \`Healthy\`)"
+            echo "- [ ] Error budget restante mayor que 0"
+            echo "- [ ] Sin incidentes abiertos en producción"
+            echo "- [ ] Momento adecuado para el negocio"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  promover:
+    name: Promover a prod
+    needs: preparar
+    # Si prod ya tiene la versión de dev, no hay nada que aprobar.
+    if: needs.preparar.outputs.candidata != needs.preparar.outputs.actual
+    runs-on: ubuntu-latest
+    # El environment exige aprobación manual: el job no arranca hasta que un revisor apruebe.
+    environment: production
+    permissions:
+      contents: write   # único job con permiso para hacer push
+    steps:
+      - name: Descargar el repositorio
+        uses: actions/checkout@v6
+
+      # Se promueve exactamente la versión que se revisó (la del job "preparar"),
+      # aunque dev haya cambiado mientras se esperaba la aprobación.
+      - name: Actualizar image.tag de prod
+        env:
+          CANDIDATA: ${{ needs.preparar.outputs.candidata }}
+          APROBADOR: ${{ github.actor }}
+        run: |
+          yq -i '.image.tag = strenv(CANDIDATA)' environments/prod/values.yaml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Promover pqr-service ${CANDIDATA:0:12} a prod" \
+            -m "Aprobado en: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          echo "### Promovido a prod: \`${CANDIDATA:0:12}\`" >> "$GITHUB_STEP_SUMMARY"

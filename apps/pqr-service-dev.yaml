@@ -1,0 +1,35 @@
+# Application de Argo CD: despliega pqr-service en el ambiente dev.
+# Argo CD lee este chart y estos valores desde GitHub y mantiene el clúster igual a lo que dice Git.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: pqr-service-dev
+  namespace: argocd            # las Applications se crean donde vive Argo CD
+  finalizers:
+    # Al borrar esta Application, Argo CD borra también lo que desplegó (no deja recursos huérfanos).
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+
+  # ORIGEN: qué desplegar
+  source:
+    repoURL: https://github.com/inggabrielr/pqr-service-gitops.git
+    targetRevision: main                     # rama que vigila
+    path: charts/pqr-service                 # dónde está el chart dentro del repo
+    helm:
+      releaseName: pqr-service               # llena .Release.Name en las plantillas
+      valueFiles:
+        - ../../environments/dev/values.yaml # override de dev (ruta relativa al chart)
+
+  # DESTINO: dónde desplegar
+  destination:
+    server: https://kubernetes.default.svc   # el mismo clúster donde corre Argo CD
+    namespace: pqr-dev                        # llena .Release.Namespace
+
+  # CÓMO sincronizar
+  syncPolicy:
+    automated:
+      prune: true      # si algo se quita de Git, se borra del clúster
+      selfHeal: true   # si alguien cambia el clúster a mano, se revierte a lo que dice Git
+    syncOptions:
+      - CreateNamespace=true   # crea el namespace pqr-dev si no existe

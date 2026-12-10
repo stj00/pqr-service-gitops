@@ -1,0 +1,8 @@
+# Overrides del ambiente dev. Solo se declara lo que cambia frente a charts/pqr-service/values.yaml.
+# image.tag lo actualizará el CI de pqr-service en cada merge a main.
+
+image:
+  tag: "6d4ae084b7207d0fcbfc7a4bd41fd9bd22864d2f"
+replicaCount: 2
+env:
+  QUARKUS_LOG_LEVEL: DEBUG # más detalle para diagnosticar en dev

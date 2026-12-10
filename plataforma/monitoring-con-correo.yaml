@@ -1,0 +1,41 @@
+# Application de Argo CD: monitoreo CON envío de alertas por correo (Prometheus, Alertmanager, Grafana).
+# Variante excluyente con monitoring.yaml: las dos se llaman "monitoring"; aplicar una reemplaza a la otra.
+# Requiere los Secrets grafana-admin y alertmanager-smtp. Ver docs/componentes/07-alertas-por-correo.md.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: monitoring
+  namespace: argocd
+  finalizers:
+    # Al borrar esta Application, Argo CD borra también lo que instaló.
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+
+  # Dos orígenes: el chart viene del repositorio oficial de charts y los valores vienen de este repositorio Git.
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 94.5.0                # versión fijada del chart; mantener igual en monitoring.yaml
+      helm:
+        releaseName: monitoring
+        valueFiles:
+          - $values/monitoring/kube-prometheus-stack/values.yaml         # base
+          - $values/monitoring/kube-prometheus-stack/values-correo.yaml  # capa de correo (gana si se repite una clave)
+    - repoURL: https://github.com/inggabrielr/pqr-service-gitops.git
+      targetRevision: main
+      ref: values                           # alias: $values apunta a este repositorio
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: monitoring
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      # Los CRD de Prometheus Operator son muy grandes para el modo de aplicación por defecto;
+      # Server-Side Apply evita el error "metadata.annotations: Too long".
+      - ServerSideApply=true

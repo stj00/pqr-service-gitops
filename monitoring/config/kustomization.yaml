@@ -1,0 +1,23 @@
+# Configuración del monitoreo de pqr-service: dashboards de Grafana (y, más adelante, alertas de SLO).
+# Argo CD aplica esta carpeta con Kustomize en el namespace monitoring.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: monitoring
+
+# Recursos en YAML que se aplican tal cual (alertas de SLO).
+resources:
+  - alertas/pqr-service-slo.yaml
+
+# Convierte el JSON del dashboard en un ConfigMap. La etiqueta grafana_dashboard="1" hace que el
+# sidecar de Grafana lo detecte y lo cargue solo, sin crearlo a mano en la interfaz.
+configMapGenerator:
+  - name: grafana-dashboard-pqr-service
+    files:
+      - dashboards/pqr-service.json
+    options:
+      labels:
+        grafana_dashboard: "1"
+
+generatorOptions:
+  # Nombre fijo del ConfigMap (sin sufijo aleatorio) para que el sidecar lo actualice en lugar de duplicarlo.
+  disableNameSuffixHash: true

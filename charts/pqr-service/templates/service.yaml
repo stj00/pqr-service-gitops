@@ -1,0 +1,15 @@
+# Service: nombre DNS estable y balanceo entre los pods del Deployment.
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "pqr-service.fullname" . }}
+  labels:
+    {{- include "pqr-service.labels" . | nindent 4 }}
+spec:
+  type: {{ .Values.service.type }}
+  selector:
+    {{- include "pqr-service.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http

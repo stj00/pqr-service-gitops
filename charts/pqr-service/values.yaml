@@ -1,0 +1,54 @@
+# Valores por defecto del chart. Cada ambiente los sobrescribe en environments/<ambiente>/values.yaml.
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/inggabrielr/pqr-service
+  # Sin valor por defecto a propósito: cada ambiente debe indicar el SHA exacto que despliega.
+  tag: ""
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80          # puerto del Service dentro del clúster
+  targetPort: 8080  # puerto donde escucha Quarkus en el contenedor
+
+# Variables de entorno del contenedor. Quarkus las lee como propiedades (QUARKUS_LOG_LEVEL -> quarkus.log.level).
+env:
+  QUARKUS_LOG_LEVEL: INFO
+  # run-java.sh (imagen UBI) usa este porcentaje del límite de memoria como heap máximo.
+  # 50 % deja espacio para la memoria fuera del heap (metaspace, JIT, hilos) y evita OOMKilled.
+  JAVA_MAX_MEM_RATIO: "50"
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi   # sin límite de CPU para evitar throttling; la memoria sí se limita
+
+# Sondas de salud expuestas por quarkus-smallrye-health.
+probes:
+  liveness:
+    path: /q/health/live
+    initialDelaySeconds: 10
+    periodSeconds: 10
+  readiness:
+    path: /q/health/ready
+    initialDelaySeconds: 5
+    periodSeconds: 5
+
+# La imagen UBI corre con el usuario 185 (no root); se refuerza a nivel de Kubernetes.
+securityContext:
+  runAsNonRoot: true
+  allowPrivilegeEscalation: false
+  capabilities:
+    drop: ["ALL"]
+
+# Métricas para Prometheus (quarkus-micrometer-registry-prometheus).
+metrics:
+  path: /q/metrics
+  serviceMonitor:
+    # Se crea solo si además el clúster tiene Prometheus Operator.
+    enabled: true
+    interval: 15s   # cada cuánto Prometheus lee las métricas

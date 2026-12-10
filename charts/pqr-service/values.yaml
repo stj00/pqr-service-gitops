@@ -3,7 +3,7 @@
 replicaCount: 1
 
 image:
-  repository: ghcr.io/inggabrielr/pqr-service
+  repository: ghcr.io/stj00/pqr-service-project
   # Sin valor por defecto a propósito: cada ambiente debe indicar el SHA exacto que despliega.
   tag: ""
   pullPolicy: IfNotPresent

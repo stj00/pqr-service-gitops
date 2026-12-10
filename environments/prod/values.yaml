@@ -1,7 +1,7 @@
 # Overrides del ambiente prod. image.tag solo cambia mediante el workflow de promoción con aprobación manual.
 
 image:
-  tag: "fc8ef0df4ae646b71693f77f25eb17dff64deb71"
+  tag: "f5d99e383f554d2cb83e2a130bec9d44f695aa4e"
 replicaCount: 2 # dos réplicas: si un pod falla, el servicio sigue respondiendo
 env:
   QUARKUS_LOG_LEVEL: INFO

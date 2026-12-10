@@ -22,7 +22,7 @@ spec:
         valueFiles:
           - $values/monitoring/kube-prometheus-stack/values.yaml         # base
           - $values/monitoring/kube-prometheus-stack/values-correo.yaml  # capa de correo (gana si se repite una clave)
-    - repoURL: https://github.com/inggabrielr/pqr-service-gitops.git
+    - repoURL: https://github.com/stj00/pqr-service-gitops.git
       targetRevision: main
       ref: values                           # alias: $values apunta a este repositorio
 

@@ -17,7 +17,7 @@ spec:
 
   # ORIGEN: qué desplegar
   source:
-    repoURL: https://github.com/inggabrielr/pqr-service-gitops.git
+    repoURL: https://github.com/stj00/pqr-service-gitops.git
     targetRevision: main                      # rama que vigila
     path: charts/pqr-service                  # dónde está el chart dentro del repo
     helm:
